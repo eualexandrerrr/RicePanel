@@ -1831,6 +1831,53 @@
   window.api.onAgenda((a) => { agendaEstado = a; pintaAgenda(); });
   window.api.flamengoGet().then(pintaJogo).catch(() => {});
 
+  // ------------------------------------------------------------ pendências
+  // Erros abertos no Sentry (todos os projetos) e a fila de triagem do
+  // LigaFoot (reportes e sugestões sem resposta). Só número, sem clique. O
+  // main lê a cada 5 min (pendencias.js); o mesmo desenho vai para o card do
+  // Mirante e para a 4ª célula da faixa dos Servidores.
+  let pendEstado = null;
+
+  function celulasPendencias(p) {
+    const cel = (n, classe, rot) => {
+      const nada = n == null;
+      const cls = nada ? 'pend-nada' : n === 0 ? 'pend-zero' : classe;
+      return '<span class="cr ' + cls + '"><b class="num">' + (nada ? '—' : n) + '</b><i>' + rot + '</i></span>';
+    };
+    return cel(p.sentry, 'pend-sentry', 'Sentry') +
+      cel(p.reportes, 'pend-reportes', 'Reports') +
+      cel(p.sugestoes, 'pend-sugestoes', 'Sugestões');
+  }
+
+  function pintaPendencias(p) {
+    if (p) pendEstado = p;
+    p = pendEstado;
+    if (!p) return;
+    const tem = p.sentry != null || p.reportes != null || p.sugestoes != null;
+    const card = $('wPendencias');
+    if (card) card.hidden = !tem;
+    const cont = $('wPendConta');
+    if (cont) {
+      cont.innerHTML = celulasPendencias(p);
+      cont.setAttribute('aria-label', 'Sentry ' + (p.sentry ?? '—') + ' erros abertos; LigaFoot ' +
+        (p.reportes ?? '—') + ' reportes e ' + (p.sugestoes ?? '—') + ' sugestões sem resposta');
+    }
+    const quando = $('wPendQuando');
+    if (quando) {
+      const falhas = [p.erroSentry && 'Sentry', p.erroLigafoot && 'LigaFoot'].filter(Boolean);
+      const hora = p.atualizadoEm ? new Date(p.atualizadoEm) : null;
+      quando.classList.toggle('falha', falhas.length > 0);
+      quando.textContent = falhas.length
+        ? 'sem leitura: ' + falhas.join(' e ')
+        : hora ? 'lido às ' + doisDig(hora.getHours()) + ':' + doisDig(hora.getMinutes()) : '';
+    }
+    const faixa = $('resumoPend');
+    if (faixa) faixa.innerHTML = '<span class="pend-lista">' + celulasPendencias(p).replace(/class="cr /g, 'class="') + '</span>';
+  }
+
+  window.api.onPendencias(pintaPendencias);
+  window.api.pendenciasGet().then(pintaPendencias).catch(() => {});
+
   // ---------------------------------------------------------------- vidro
 
   // O fundo desfocado das placas. Vem do main como data: URL e entra numa

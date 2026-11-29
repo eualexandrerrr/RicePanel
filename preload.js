@@ -49,6 +49,8 @@ contextBridge.exposeInMainWorld('api', {
   flamengoGet: () => ipcRenderer.invoke('flamengo-get'),
   flamengoRefresh: () => ipcRenderer.invoke('flamengo-refresh'),
   onFlamengo: (cb) => ipcRenderer.on('flamengo-update', (e, d) => cb(d)),
+  pendenciasGet: () => ipcRenderer.invoke('pendencias-get'),
+  onPendencias: (cb) => ipcRenderer.on('pendencias-update', (e, d) => cb(d)),
 
   agendaGet: () => ipcRenderer.invoke('agenda-get'),
   agendaRefresh: () => ipcRenderer.invoke('agenda-refresh'),
