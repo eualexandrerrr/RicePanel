@@ -1878,6 +1878,63 @@
   window.api.onPendencias(pintaPendencias);
   window.api.pendenciasGet().then(pintaPendencias).catch(() => {});
 
+  // ------------------------------------------------------------ a receber
+  // Dinheiro líquido do LigaFoot que ainda vai cair da Play e da Apple, por
+  // data de pagamento, e a previsão até a data alvo (areceber.js, a cada
+  // 15 min). Só somas; nada de jogador. Falhou a leitura: fica a última boa,
+  // com o aviso no lugar do "lido às".
+  let recEstado = null;
+  const reais = (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+  const diaMes = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+  const nomeLoja = (l) => l === 'apple' ? 'Apple' : 'Play';
+
+  function pintaAReceber(r) {
+    if (r) recEstado = r;
+    r = recEstado;
+    const card = $('wAReceber');
+    if (!r || !card) return;
+    const d = r.dados;
+    card.hidden = !d;
+    if (!d) return;
+
+    $('wRecTotal').textContent = reais(d.total);
+    const prox = d.proximo;
+    $('wRecProximo').textContent = prox
+      ? 'Próximo: ' + diaMes(prox.paga) + ' ' + nomeLoja(prox.loja) + ' ' + reais(prox.liq)
+      : 'Nada a receber';
+
+    const quando = $('wRecQuando');
+    const hora = r.atualizadoEm ? new Date(r.atualizadoEm) : null;
+    const hhmm = hora ? doisDig(hora.getHours()) + ':' + doisDig(hora.getMinutes()) : '';
+    quando.classList.toggle('falha', !!r.erro);
+    quando.textContent = r.erro
+      ? 'sem leitura agora' + (hhmm ? ' · última às ' + hhmm : '')
+      : hhmm ? 'lido às ' + hhmm : '';
+
+    $('wRecLista').innerHTML = d.receber.map(x =>
+      '<span class="rec-data">' + diaMes(x.paga) + '</span>' +
+      '<span class="rec-loja">' + nomeLoja(x.loja) + '</span>' +
+      '<span class="rec-v">' + reais(x.liq) + '</span>').join('') +
+      '<span class="rec-soma">Total</span><span class="rec-v rec-soma">' + reais(d.total) + '</span>';
+
+    const prev = $('wRecPrev');
+    const p = d.previsao;
+    prev.hidden = !p;
+    if (p) {
+      const alvo = diaMes(p.alvo);
+      prev.innerHTML =
+        '<span class="rec-cap">Até ' + alvo + ' · ' + p.dias + (p.dias === 1 ? ' dia' : ' dias') + '</span>' +
+        '<span class="rec-mais"><b>+ ' + reais(p.segura) + '</b> <span>segura</span></span>' +
+        '<span class="rec-mais"><b>+ ' + reais(p.media) + '</b> <span>média</span></span>' +
+        '<span class="rec-cap rec-fim">Total previsto</span>' +
+        '<span class="rec-fim"><b>' + reais(d.total + p.segura) + '</b> <span>segura</span></span>' +
+        '<span class="rec-fim"><b>' + reais(d.total + p.media) + '</b> <span>média</span></span>';
+    }
+  }
+
+  window.api.onAReceber(pintaAReceber);
+  window.api.areceberGet().then(pintaAReceber).catch(() => {});
+
   // ---------------------------------------------------------------- vidro
 
   // O fundo desfocado das placas. Vem do main como data: URL e entra numa

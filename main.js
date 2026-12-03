@@ -17,6 +17,7 @@ const agenda = require('./agenda');
 const tarefas = require('./tarefas');
 const flamengo = require('./flamengo');
 const pendencias = require('./pendencias');
+const areceber = require('./areceber');
 const video = require('./video');
 const dev = require('./dev');
 const vidro = require('./vidro');
@@ -391,6 +392,8 @@ function createWindow() {
   flamengo.iniciar(Object.assign({}, deps, { empurra }));
   // Erros abertos no Sentry e fila do LigaFoot: cadência própria de 5 min.
   pendencias.iniciar({ log, empurra });
+  // Dinheiro do LigaFoot que ainda vai cair das lojas: cadência de 15 min.
+  areceber.iniciar({ log, empurra });
   // Na Estação o vídeo é do painel nativo: dois vigias pausariam a mesma aba.
   // No Linux o vídeo lê MPRIS, PipeWire e hyprctl; no Windows, a extensão ponte
   // do Chrome (ponte.js). Nos dois só na página do Mirante.
@@ -745,6 +748,7 @@ ipcMain.handle('video-toca-navegador', async () => video.tocaNavegador());
 ipcMain.handle('flamengo-get', async () => flamengo.atual());
 ipcMain.handle('flamengo-refresh', async () => flamengo.forcar());
 ipcMain.handle('pendencias-get', async () => pendencias.atual());
+ipcMain.handle('areceber-get', async () => areceber.atual());
 
 // A agenda leva as tarefas do Google Tarefas junto (tarefas.js): a placa é uma
 // só, e o "atrasado" só existe cruzando as duas.
