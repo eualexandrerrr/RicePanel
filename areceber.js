@@ -1,5 +1,6 @@
 // A receber: o dinheiro líquido do LigaFoot que ainda vai cair das lojas
-// (Play e Apple), por data de pagamento, e a previsão até uma data alvo.
+// (Play e Apple), por data de pagamento. Só os pagamentos, sem previsão
+// (pedido dele, 03/12/2026).
 //
 // Só leitura (03/12/2026). A consulta mora no LigaFootApp
 // (scripts/promo/aReceber.sql) e é lida do disco a cada volta, sem cópia:
@@ -16,14 +17,7 @@ const path = require('path');
 const SUPA_JSON = path.join('D:', 'Claude', '.secrets', 'supabase-ligafoot.json');
 const SQL = path.join('D:', 'Apps', 'mobile', 'LigaFootApp', 'scripts', 'promo', 'aReceber.sql');
 
-// Até quando a previsão conta. Passou dela, a previsão some do card.
-const ALVO = '2026-12-25';
-// Fatores sobre o ritmo dos últimos 7 dias: abaixo de 1 porque a promoção da
-// Indonésia acaba em 07/12 e o ritmo de agora não se sustenta.
-const FATOR_SEGURA = 0.75;
-const FATOR_MEDIA = 0.90;
-
-const INTERVALO_MS = 15 * 60 * 1000;
+const INTERVALO_MS = 5 * 60 * 1000;
 const PRAZO_MS = 15000;
 
 let deps = null;                          // { log, empurra }
@@ -49,18 +43,6 @@ async function pega(url, opts) {
   }
 }
 
-// Dias inteiros entre duas datas 'AAAA-MM-DD', contando as duas pontas.
-function diasEntre(de, ate) {
-  const a = Date.parse(de + 'T00:00:00Z');
-  const b = Date.parse(ate + 'T00:00:00Z');
-  return Math.round((b - a) / 86400000) + 1;
-}
-
-function amanha(dia) {
-  const d = new Date(Date.parse(dia + 'T00:00:00Z') + 86400000);
-  return d.toISOString().slice(0, 10);
-}
-
 function monta(j) {
   const receber = (Array.isArray(j.receber) ? j.receber : []).map(x => ({
     paga: String(x.paga).slice(0, 10),
@@ -68,25 +50,7 @@ function monta(j) {
     liq: Number(x.liq) || 0
   }));
   const total = receber.reduce((s, x) => s + x.liq, 0);
-  const ritmo = (Number(j.ritmo7_play) || 0) + (Number(j.ritmo7_apple) || 0);
-  // `agora` vem na hora de Brasília, sem fuso: a data é o começo do texto.
-  const hoje = String(j.agora || new Date().toISOString()).slice(0, 10);
-  const dias = diasEntre(amanha(hoje), ALVO);
-  const previsao = dias > 0 ? {
-    alvo: ALVO,
-    dias,
-    segura: ritmo * FATOR_SEGURA * dias,
-    media: ritmo * FATOR_MEDIA * dias
-  } : null;
-  return {
-    hoje,
-    receber,
-    total,
-    proximo: receber[0] || null,
-    ritmo,
-    hojeLiq: Number(j.hoje_liq) || 0,
-    previsao
-  };
+  return { receber, total, proximo: receber[0] || null };
 }
 
 async function consulta() {

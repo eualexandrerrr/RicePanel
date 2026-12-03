@@ -392,7 +392,7 @@ function createWindow() {
   flamengo.iniciar(Object.assign({}, deps, { empurra }));
   // Erros abertos no Sentry e fila do LigaFoot: cadência própria de 5 min.
   pendencias.iniciar({ log, empurra });
-  // Dinheiro do LigaFoot que ainda vai cair das lojas: cadência de 15 min.
+  // Dinheiro do LigaFoot que ainda vai cair das lojas: cadência de 5 min.
   areceber.iniciar({ log, empurra });
   // Na Estação o vídeo é do painel nativo: dois vigias pausariam a mesma aba.
   // No Linux o vídeo lê MPRIS, PipeWire e hyprctl; no Windows, a extensão ponte

@@ -1880,8 +1880,8 @@
 
   // ------------------------------------------------------------ a receber
   // Dinheiro líquido do LigaFoot que ainda vai cair da Play e da Apple, por
-  // data de pagamento, e a previsão até a data alvo (areceber.js, a cada
-  // 15 min). Só somas; nada de jogador. Falhou a leitura: fica a última boa,
+  // data de pagamento (areceber.js, a cada 5 min). Só somas; nada de
+  // jogador. Falhou a leitura: fica a última boa,
   // com o aviso no lugar do "lido às".
   let recEstado = null;
   const reais = (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
@@ -1916,20 +1916,6 @@
       '<span class="rec-loja">' + nomeLoja(x.loja) + '</span>' +
       '<span class="rec-v">' + reais(x.liq) + '</span>').join('') +
       '<span class="rec-soma">Total</span><span class="rec-v rec-soma">' + reais(d.total) + '</span>';
-
-    const prev = $('wRecPrev');
-    const p = d.previsao;
-    prev.hidden = !p;
-    if (p) {
-      const alvo = diaMes(p.alvo);
-      prev.innerHTML =
-        '<span class="rec-cap">Até ' + alvo + ' · ' + p.dias + (p.dias === 1 ? ' dia' : ' dias') + '</span>' +
-        '<span class="rec-mais"><b>+ ' + reais(p.segura) + '</b> <span>segura</span></span>' +
-        '<span class="rec-mais"><b>+ ' + reais(p.media) + '</b> <span>média</span></span>' +
-        '<span class="rec-cap rec-fim">Total previsto</span>' +
-        '<span class="rec-fim"><b>' + reais(d.total + p.segura) + '</b> <span>segura</span></span>' +
-        '<span class="rec-fim"><b>' + reais(d.total + p.media) + '</b> <span>média</span></span>';
-    }
   }
 
   window.api.onAReceber(pintaAReceber);
