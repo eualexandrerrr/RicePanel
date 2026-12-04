@@ -532,7 +532,10 @@
     }
     /* A coluna sobe para cima da bruma. Sem isto as placas ficariam no mesmo
        plano dela e o véu passaria por cima do vidro. */
-    #modoMirante { position: relative; }
+    /* Coluna travada na largura do monitor (04/12/2026): no grid sem coluna
+       definida, título comprido do YouTube (nowrap) esticava a página inteira
+       para 1350px e o vídeo saía pela direita. */
+    #modoMirante { position: relative; min-width: 0; grid-template-columns: minmax(0, 1fr); }
     body.em-mirante .tapete { position: relative; z-index: 1; }
 
     /* --- material VIDRO --- */
