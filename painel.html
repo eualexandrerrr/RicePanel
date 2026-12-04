@@ -499,7 +499,9 @@
        quatro peças, agenda, jogo, vídeo — e o monitor tem 1080 de largura
        sobrando dos dois lados. Mais largura aqui é menos altura lá embaixo, que
        é o que estava estourando a tela. */
-    body.em-mirante .tapete > * { width: min(100%, 760px); }
+    body.em-mirante .tapete > * { width: min(100%, 760px); flex-shrink: 0; }
+    /* Com vídeo a coluna enche o monitor: vão menor entre as placas. */
+    body.em-mirante.com-video .tapete { gap: 14px; justify-content: safe center; }
     /* Mês e agenda lado a lado: empilhados, os dois somavam mais de 500px de
        altura para usar metade da largura da placa. A pergunta é a mesma ("que
        dia, e o quê"), e agora a resposta cabe numa linha do olho. */
@@ -535,7 +537,13 @@
     /* Coluna travada na largura do monitor (04/12/2026): no grid sem coluna
        definida, título comprido do YouTube (nowrap) esticava a página inteira
        para 1350px e o vídeo saía pela direita. */
-    #modoMirante { position: relative; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+    #modoMirante {
+      position: relative; min-width: 0;
+      grid-template-columns: minmax(0, 1fr);
+      /* A altura também: sem isto a sobra da coluna caía em cima dos botões do
+         rodapé (a cota do Claude cobria Cache, Teclado, Telas e Painel). */
+      grid-template-rows: minmax(0, 1fr);
+    }
     body.em-mirante .tapete { position: relative; z-index: 1; }
 
     /* --- material VIDRO --- */
@@ -1703,6 +1711,17 @@
        é o que ele está vendo. Perto das bordas, mas com sobra de 32px. */
     body.em-mirante .tapete > .m-video { width: min(100% - 40px, 1016px); }
     body.em-mirante .m-video .video-quadro { max-height: 33vh; }
+    /* Faltou altura (agenda cheia, mais pagamentos): quem cede é o vídeo do
+       YouTube, encolhendo em 16:9, e a janela do player acompanha a vaga. O
+       espelho da Netflix fica fora porque o tamanho dele sai do recorte. */
+    body.em-mirante .tapete > .m-video:has(#wVideoVaga) {
+      flex: 0 1 auto; min-height: 280px;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    body.em-mirante .m-video #wVideoVaga {
+      flex: 0 1 calc(1014px * 9 / 16); width: auto; max-width: 100%;
+    }
+    body.em-mirante .m-video:has(#wVideoVaga) .video-pe { flex: none; align-self: stretch; }
     .video-quadro.sem-cursor, .video-quadro.sem-cursor * { cursor: none; }
     /* Chave do player: pílula solta entre a hora e o jogo, no idioma da
        travessa. Desligada é vidro discreto; ligada acende no degradê do acento,
