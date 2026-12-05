@@ -1879,14 +1879,17 @@
   window.api.pendenciasGet().then(pintaPendencias).catch(() => {});
 
   // ------------------------------------------------------------ a receber
-  // Dinheiro líquido do LigaFoot que ainda vai cair da Play e da Apple, por
-  // data de pagamento (areceber.js, a cada 5 min). Só somas; nada de
-  // jogador. Falhou a leitura: fica a última boa,
-  // com o aviso no lugar do "lido às".
+  // O que ainda cai das lojas, lido direto delas (areceber.js, a cada 30 min):
+  // Play pelo relatório de ganhos (fechado) ou de vendas (estimado), Apple
+  // pelo relatório diário somado por mês fiscal. Embaixo, a conferência com o
+  // banco do LigaFoot e o custo do mês (Google Cloud e Supabase).
   let recEstado = null;
-  const reais = (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+  const reais = (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
   const diaMes = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+  const MES_CURTO = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
+  const nomeMes = (m) => MES_CURTO[+m.slice(4, 6) - 1] || m;
   const nomeLoja = (l) => l === 'apple' ? 'Apple' : 'Play';
+  const NOTA = { fechado: 'fechado', somado: 'somado', estimado: 'parcial' };
 
   function pintaAReceber(r) {
     if (r) recEstado = r;
@@ -1899,23 +1902,43 @@
 
     $('wRecTotal').textContent = reais(d.total);
     const prox = d.proximo;
+    // A data da Apple é estimada (~33 dias depois do mês fiscal).
+    const quando = (x) => (x.loja === 'apple' ? '~' : '') + diaMes(x.paga);
     $('wRecProximo').textContent = prox
-      ? 'Próximo: ' + diaMes(prox.paga) + ' ' + nomeLoja(prox.loja) + ' ' + reais(prox.liq)
+      ? 'Próximo: ' + quando(prox) + ' ' + nomeLoja(prox.loja) + ' ' + reais(prox.liq)
       : 'Nada a receber';
 
-    const quando = $('wRecQuando');
+    const elQuando = $('wRecQuando');
     const hora = r.atualizadoEm ? new Date(r.atualizadoEm) : null;
     const hhmm = hora ? doisDig(hora.getHours()) + ':' + doisDig(hora.getMinutes()) : '';
-    quando.classList.toggle('falha', !!r.erro);
-    quando.textContent = r.erro
-      ? 'sem leitura agora' + (hhmm ? ' · última às ' + hhmm : '')
-      : hhmm ? 'lido às ' + hhmm : '';
+    const conf = d.conferencia;
+    const difTxt = conf ? (conf.dif >= 0 ? '+' : '−') + Math.abs(conf.dif * 100).toFixed(1).replace('.', ',') + '%' : '';
+    const confere = conf && Math.abs(conf.dif) <= 0.05;
+    elQuando.classList.toggle('falha', !!r.erro || (conf && !confere));
+    elQuando.title = r.erro || '';
+    elQuando.textContent = (hhmm ? 'lido nas lojas às ' + hhmm : '') +
+      (conf ? ' · banco ' + (confere ? 'confere' : 'diverge') + ' (' + difTxt + ')' : '') +
+      (r.erro ? ' · falha parcial' : '');
 
     $('wRecLista').innerHTML = d.receber.map(x =>
-      '<span class="rec-data">' + diaMes(x.paga) + '</span>' +
-      '<span class="rec-loja">' + nomeLoja(x.loja) + '</span>' +
+      '<span class="rec-data">' + quando(x) + '</span>' +
+      '<span class="rec-loja">' + nomeLoja(x.loja) + ' · ' + nomeMes(x.mes) + '</span>' +
+      '<span class="rec-nota' + (x.fonte === 'fechado' ? ' ok' : '') + '">' +
+        (x.app !== 'LigaFoot' ? x.app + ' · ' : '') +
+        (d.hoje && x.paga < d.hoje ? 'aguardando ' + nomeLoja(x.loja) : NOTA[x.fonte]) + '</span>' +
       '<span class="rec-v">' + reais(x.liq) + '</span>').join('') +
       '<span class="rec-soma">Total</span><span class="rec-v rec-soma">' + reais(d.total) + '</span>';
+
+    const c = d.custos || {};
+    const linhas = [];
+    linhas.push('<span class="rec-loja">Google Cloud · ' + nomeMes(c.mes || '000000') + '</span>' +
+      '<span class="rec-nota">' + (c.cloud == null ? 'esperando o 1º aviso dos orçamentos'
+        : c.cloudProjetos.filter(x => x.custo >= 0.5).slice(0, 3).map(x => x.proj.replace(/-.*/, '') + ' ' + reais(x.custo)).join(' · ') || 'todos perto de zero') + '</span>' +
+      '<span class="rec-v rec-custo">' + (c.cloud == null ? '—' : reais(c.cloud)) + '</span>');
+    if (c.supabase) linhas.push('<span class="rec-loja">Supabase · mês</span>' +
+      '<span class="rec-nota">Pro + ' + c.supabase.projetos.length + ' projeto(s) · US$ ' + Math.round(c.supabase.usd) + '</span>' +
+      '<span class="rec-v rec-custo">' + reais(c.supabase.brl) + '</span>');
+    $('wRecCustos').innerHTML = linhas.join('');
   }
 
   window.api.onAReceber(pintaAReceber);

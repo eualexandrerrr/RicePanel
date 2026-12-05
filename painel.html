@@ -1889,7 +1889,7 @@
       padding-top: 10px; border-top: 1px solid rgba(205, 214, 244, 0.12);
     }
     .rec-lista {
-      display: grid; grid-template-columns: auto auto 1fr; align-items: baseline;
+      display: grid; grid-template-columns: auto auto 1fr auto; align-items: baseline;
       column-gap: 12px; row-gap: 2px; flex: 1 1 auto; min-width: 0;
       font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums;
     }
@@ -1903,7 +1903,28 @@
       font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
       color: var(--green);
     }
-    .rec-lista .rec-v.rec-soma { grid-column: 3; justify-self: stretch; text-align: right; font-family: inherit; font-size: 14px; letter-spacing: 0; }
+    /* Fechado = valor final da loja (verde); somado/parcial = conta nossa. */
+    .rec-lista .rec-nota, .rec-custos .rec-nota {
+      font-size: 11px; color: var(--overlay1); min-width: 0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .rec-lista .rec-nota.ok { color: var(--green); opacity: 0.8; }
+    .rec-lista .rec-soma { grid-column: 1 / 4; }
+    /* Custos do mês: a mesma régua, com o valor em vermelho claro. */
+    .rec-custos {
+      grid-column: 2 / 4; display: grid; grid-template-columns: auto 1fr auto;
+      align-items: baseline; column-gap: 12px; row-gap: 2px;
+      padding-top: 8px; border-top: 1px solid rgba(205, 214, 244, 0.08);
+      font-size: 13px; font-variant-numeric: tabular-nums;
+    }
+    .rec-custos:empty { display: none; }
+    .rec-custos .rec-loja {
+      font-family: 'Archivo Narrow', 'Segoe UI', sans-serif; font-size: 9.5px; font-weight: 700;
+      letter-spacing: 0.16em; text-transform: uppercase; color: var(--serigrafia-fraca);
+    }
+    .rec-custos .rec-v { justify-self: end; font-weight: 700; }
+    .rec-custo { color: var(--red); }
+    .rec-lista .rec-v.rec-soma { grid-column: 4; justify-self: stretch; text-align: right; font-family: inherit; font-size: 14px; letter-spacing: 0; }
     .video-quadro video { position: absolute; inset: 0; width: 100%; height: 100%;
       object-fit: contain; background: #000; }
     .botao-espelho {
@@ -2704,6 +2725,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
           <div class="rec-corpo">
             <div class="rec-lista" id="wRecLista"></div>
           </div>
+          <div class="rec-custos" id="wRecCustos"></div>
         </div>
       </div>
 
