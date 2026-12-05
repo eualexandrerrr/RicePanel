@@ -1924,6 +1924,13 @@
     }
     .rec-custos .rec-v { justify-self: end; font-weight: 700; }
     .rec-custo { color: var(--red); }
+    /* Um projeto por linha: nome, barra do gasto, valor. */
+    .rec-custos .rec-proj { padding-left: 10px; font-size: 12px; color: var(--subtext0); white-space: nowrap; }
+    .rec-custos .rec-barra {
+      height: 4px; border-radius: 999px; background: rgba(17, 17, 27, 0.5); align-self: center;
+    }
+    .rec-custos .rec-barra i { display: block; height: 100%; border-radius: 999px; background: var(--red); opacity: 0.7; }
+    .rec-custos .rec-v.rec-custo-p { font-size: 12px; font-weight: 600; color: var(--subtext0); }
     .rec-lista .rec-v.rec-soma { grid-column: 4; justify-self: stretch; text-align: right; font-family: inherit; font-size: 14px; letter-spacing: 0; }
     .video-quadro video { position: absolute; inset: 0; width: 100%; height: 100%;
       object-fit: contain; background: #000; }

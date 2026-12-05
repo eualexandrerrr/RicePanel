@@ -1890,6 +1890,11 @@
   const nomeMes = (m) => MES_CURTO[+m.slice(4, 6) - 1] || m;
   const nomeLoja = (l) => l === 'apple' ? 'Apple' : 'Play';
   const NOTA = { fechado: 'fechado', somado: 'somado', estimado: 'parcial' };
+  const NOME_PROJETO = {
+    'ligafoot-app': 'LigaFoot', 'vango-d85a2': 'MeuEscolar', 'fae-terraplanagem': 'Faé',
+    'gt-locacoes': 'GT Locações', 'aprovete-gestao': 'Aprovete', 'michiganroleplay': 'Michigan',
+    'sentry-eualexandre': 'Sentry'
+  };
 
   function pintaAReceber(r) {
     if (r) recEstado = r;
@@ -1931,10 +1936,23 @@
 
     const c = d.custos || {};
     const linhas = [];
+    // Google Cloud: o total do mês e, embaixo, um projeto por linha com o
+    // nome do app e uma barra do tamanho do gasto (05/12/2026, pedido dele: a
+    // linha única cortava os nomes). Quem gastou menos de R$ 1 vira "outros".
     linhas.push('<span class="rec-loja">Google Cloud · ' + nomeMes(c.mes || '000000') + '</span>' +
-      '<span class="rec-nota">' + (c.cloud == null ? 'esperando o 1º aviso dos orçamentos'
-        : c.cloudProjetos.filter(x => x.custo >= 0.5).slice(0, 3).map(x => x.proj.replace(/-.*/, '') + ' ' + reais(x.custo)).join(' · ') || 'todos perto de zero') + '</span>' +
+      '<span class="rec-nota">' + (c.cloud == null ? 'esperando o 1º aviso dos orçamentos' : '') + '</span>' +
       '<span class="rec-v rec-custo">' + (c.cloud == null ? '—' : reais(c.cloud)) + '</span>');
+    if (c.cloud != null) {
+      const grandes = c.cloudProjetos.filter(x => x.custo >= 1);
+      const miudos = c.cloudProjetos.filter(x => x.custo < 1);
+      const maior = Math.max(1, ...grandes.map(x => x.custo));
+      const linha = (nome, valor, frac) =>
+        '<span class="rec-proj">' + esc(nome) + '</span>' +
+        '<span class="rec-barra"><i style="width:' + Math.max(2, Math.round(frac * 100)) + '%"></i></span>' +
+        '<span class="rec-v rec-custo-p">' + (valor < 1 ? 'R$ ' + valor.toFixed(2).replace('.', ',') : reais(valor)) + '</span>';
+      for (const x of grandes) linhas.push(linha(NOME_PROJETO[x.proj] || x.proj, x.custo, x.custo / maior));
+      if (miudos.length) linhas.push(linha('outros ' + miudos.length, miudos.reduce((t, x) => t + x.custo, 0), 0));
+    }
     if (c.supabase) linhas.push('<span class="rec-loja">Supabase · mês</span>' +
       '<span class="rec-nota">Pro + ' + c.supabase.projetos.length + ' projeto(s) · US$ ' + Math.round(c.supabase.usd) + '</span>' +
       '<span class="rec-v rec-custo">' + reais(c.supabase.brl) + '</span>');
