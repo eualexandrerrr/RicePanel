@@ -1884,6 +1884,11 @@
       font-style: normal; font-size: 9.5px; font-weight: 700;
       letter-spacing: 0.16em; text-transform: uppercase; color: var(--serigrafia-fraca);
     }
+    /* Fechado (11/12/2026, pedido dele): curto como o jogo do Flamengo, só o
+       ganho em verde e o gasto do mês em vermelho; um toque abre a lista. */
+    .m-areceber { cursor: pointer; }
+    .m-areceber:not(.aberto) .rec-corpo, .m-areceber:not(.aberto) .rec-custos { display: none; }
+    .rec-total b.rec-gasto { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--red); }
     .rec-corpo {
       grid-column: 2 / 4; display: flex; gap: 22px; align-items: flex-start;
       padding-top: 10px; border-top: 1px solid rgba(205, 214, 244, 0.12);
@@ -2725,7 +2730,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
       <!-- A receber: dinheiro líquido do LigaFoot que ainda vai cair da Play e
            da Apple (sem o Pix, que cai na hora). Só leitura, escondida até a
            primeira leitura chegar. -->
-      <div class="placa m-areceber" id="wAReceber" hidden>
+      <div class="placa m-areceber" id="wAReceber" hidden role="button" tabindex="0" aria-expanded="false" title="Toque para abrir ou fechar">
         <div class="areceber">
           <svg class="marca-receber" viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-receber"/></svg>
           <span class="pend-ident">
@@ -2734,7 +2739,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
             <span class="pend-quando" id="wRecQuando"></span>
           </span>
           <span class="rec-total" role="status" aria-live="polite">
-            <b class="num" id="wRecTotal">—</b><i>Total</i>
+            <b class="num" id="wRecTotal">—</b>
+            <b class="num rec-gasto" id="wRecGasto">—</b>
           </span>
           <div class="rec-corpo">
             <div class="rec-lista" id="wRecLista"></div>

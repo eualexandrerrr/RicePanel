@@ -338,16 +338,23 @@ async function apple(hoje, brl) {
     const fin = m.fim < hoje ? await finApple(jwt, e, m) : null;
     if (fin && paga < hoje) continue;                  // fechado e já pago
     const porApp = {};
+    // Dias do LigaFoot que a Apple ainda não publicou (hoje sempre; ontem até sair o
+    // relatório): o busca() completa com o banco (11/12/2026).
+    const semRel = [];
     if (fin) porApp.LigaFoot = emReais(fin);
     else {
       for (let d = m.ini; d <= m.fim && d < hoje; d = somaDias(d, 1)) {
-        for (const [app, moedas] of Object.entries(await diaApple(jwt, e, d, hoje))) {
+        const dia = await diaApple(jwt, e, d, hoje);
+        if (!dia.LigaFoot && d >= somaDias(hoje, -3)) semRel.push(d);
+        for (const [app, moedas] of Object.entries(dia)) {
           porApp[app] = (porApp[app] || 0) + emReais(moedas);
         }
       }
+      if (hoje <= m.fim) { semRel.push(hoje); porApp.LigaFoot = porApp.LigaFoot || 0; }
     }
-    for (const [app, liq] of Object.entries(porApp)) if (liq > 0) {
-      linhas.push({ loja: 'apple', app, mes: m.mes, paga, liq, fonte: fin ? 'fechado' : (m.fim < hoje ? 'somado' : 'estimado') });
+    for (const [app, liq] of Object.entries(porApp)) if (liq > 0 || (app === 'LigaFoot' && semRel.length)) {
+      linhas.push({ loja: 'apple', app, mes: m.mes, paga, liq, fonte: fin ? 'fechado' : (m.fim < hoje ? 'somado' : 'estimado'),
+        semRel: app === 'LigaFoot' ? semRel : [] });
     }
   }
   return linhas;
@@ -366,7 +373,10 @@ async function banco() {
   const l = (await r.json())[0];
   let obj = l && l.jsonb_build_object;
   if (typeof obj === 'string') obj = JSON.parse(obj);
-  return ((obj && obj.receber) || []).reduce((s, x) => s + (Number(x.liq) || 0), 0);
+  return {
+    total: ((obj && obj.receber) || []).reduce((s, x) => s + (Number(x.liq) || 0), 0),
+    appleDias: (obj && obj.apple_dias) || {}
+  };
 }
 
 // ------------------------------------------------------------------ custos
@@ -476,6 +486,12 @@ async function busca() {
       tenta('Google Cloud', cloud),
       tenta('Supabase', () => supabase(brl))
     ]);
+    // Dias que a Apple ainda não publicou entram pelo banco, senão o total fica
+    // atrás das vendas do dia (11/12/2026: R$ 4 mil abaixo do webhook).
+    if (a && b) for (const x of a) {
+      const extra = (x.semRel || []).reduce((t, d) => t + (Number(b.appleDias[d]) || 0), 0);
+      if (extra) { x.liq += extra; x.doBanco = extra; }
+    }
     // Loja que falhou fica com as linhas da última leitura boa.
     const velhas = (loja) => anterior ? anterior.receber.filter(x => x.loja === loja) : [];
     const receber = [...(p || velhas('play')), ...(a || velhas('apple'))]
@@ -490,7 +506,7 @@ async function busca() {
       // Próximo é o primeiro que ainda não chegou na data; o que passou da data
       // sem relatório da loja continua na lista como "aguardando".
       receber, total, hoje, proximo: receber.find(x => x.paga >= hoje) || receber[0] || null,
-      conferencia: b == null ? null : { banco: b, lojas: ligafoot, dif: ligafoot ? (b - ligafoot) / ligafoot : 0 },
+      conferencia: b == null ? null : { banco: b.total, lojas: ligafoot, dif: ligafoot ? (b.total - ligafoot) / ligafoot : 0 },
       custos: {
         mes,
         cloud: cloudMes.length ? cloudMes.reduce((t, x) => t + x.custo, 0) : null,
@@ -503,7 +519,7 @@ async function busca() {
     estado.erro = estado.avisos.length ? estado.avisos.join(' · ') : null;
     estado.atualizadoEm = new Date().toISOString();
     log('lojas R$ ' + total.toFixed(2) + ' em ' + receber.length + ' pagamentos' +
-      (b != null ? ' · banco R$ ' + b.toFixed(2) : '') + (estado.erro ? ' · ' + estado.erro : ''));
+      (b != null ? ' · banco R$ ' + b.total.toFixed(2) : '') + (estado.erro ? ' · ' + estado.erro : ''));
   } catch (e) {
     estado.erro = String(e && e.message || e);
     log('falhou — ' + estado.erro);

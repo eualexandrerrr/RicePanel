@@ -1968,7 +1968,26 @@
     linhas.push('<span class="rec-soma">Despesas · mês</span><span class="rec-nota"></span>' +
       '<span class="rec-v rec-soma rec-custo">' + reais(totalCustos) + '</span>');
     $('wRecCustos').innerHTML = linhas.join('');
+    $('wRecGasto').textContent = '− ' + reais(totalCustos) + '/mês';
+    $('wRecGasto').title = 'Despesas do mês, todos os projetos';
   }
+
+  // Toque abre ou fecha a lista; o estado fica guardado entre aberturas.
+  (function () {
+    const card = $('wAReceber');
+    if (!card) return;
+    const poe = (aberto) => {
+      card.classList.toggle('aberto', aberto);
+      card.setAttribute('aria-expanded', String(aberto));
+      try { localStorage.setItem('recAberto', aberto ? '1' : '0'); } catch (e) {}
+    };
+    let ini = false;
+    try { ini = localStorage.getItem('recAberto') === '1'; } catch (e) {}
+    poe(ini);
+    const troca = () => poe(!card.classList.contains('aberto'));
+    card.addEventListener('click', troca);
+    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); troca(); } });
+  })();
 
   window.api.onAReceber(pintaAReceber);
   window.api.areceberGet().then(pintaAReceber).catch(() => {});
