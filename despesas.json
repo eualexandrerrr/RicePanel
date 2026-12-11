@@ -1,0 +1,11 @@
+{
+  "_leia": "Despesas fixas de todos os projetos, mostradas no card A receber (Mirante). Google Cloud e Supabase entram sozinhos pela API; aqui fica o resto. moeda: USD ou BRL; periodo: mes ou ano (o ano é dividido por 12). Assinatura nova ou cancelada: editar esta lista.",
+  "itens": [
+    { "nome": "Cloudflare Workers Paid", "projeto": "Todos (sites e Workers)", "valor": 5, "moeda": "USD", "periodo": "mes", "desde": "2026-12-11" },
+    { "nome": "Resend Pro", "projeto": "LigaFoot (e-mails)", "valor": 20, "moeda": "USD", "periodo": "mes", "desde": "2026-12-01" },
+    { "nome": "ElevenLabs Creator", "projeto": "RDR2Dublagem", "valor": 22, "moeda": "USD", "periodo": "mes", "desde": "2026-08-16" },
+    { "nome": "Expo EAS", "projeto": "Apps (builds)", "valor": 19, "moeda": "USD", "periodo": "mes" },
+    { "nome": "Apple Developer", "projeto": "Apps (iPhone)", "valor": 99, "moeda": "USD", "periodo": "ano" },
+    { "nome": "Autentique", "projeto": "MeuEscolar", "valor": 99, "moeda": "BRL", "periodo": "mes" }
+  ]
+}

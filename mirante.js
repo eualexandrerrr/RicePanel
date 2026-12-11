@@ -1956,6 +1956,17 @@
     if (c.supabase) linhas.push('<span class="rec-loja">Supabase · mês</span>' +
       '<span class="rec-nota">Pro + ' + c.supabase.projetos.length + ' projeto(s) · US$ ' + Math.round(c.supabase.usd) + '</span>' +
       '<span class="rec-v rec-custo">' + reais(c.supabase.brl) + '</span>');
+    // Despesas fixas de todos os projetos (despesas.json do RicePanel, 11/12/2026),
+    // uma por linha, e no fim o total de custos do mês somando tudo.
+    const fixas = c.fixas || [];
+    const original = (x) => (x.moeda === 'BRL' ? 'R$ ' : 'US$ ') + String(x.valor).replace('.', ',') +
+      (x.periodo === 'ano' ? '/ano' : '/mês');
+    for (const x of fixas) linhas.push('<span class="rec-loja">' + esc(x.nome) + '</span>' +
+      '<span class="rec-nota">' + esc(x.projeto) + ' · ' + original(x) + '</span>' +
+      '<span class="rec-v rec-custo">' + reais(x.brl) + '</span>');
+    const totalCustos = (c.cloud || 0) + (c.supabase ? c.supabase.brl : 0) + fixas.reduce((t, x) => t + x.brl, 0);
+    linhas.push('<span class="rec-soma">Despesas · mês</span><span class="rec-nota"></span>' +
+      '<span class="rec-v rec-soma rec-custo">' + reais(totalCustos) + '</span>');
     $('wRecCustos').innerHTML = linhas.join('');
   }
 

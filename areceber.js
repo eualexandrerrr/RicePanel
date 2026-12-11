@@ -444,6 +444,17 @@ async function supabase(brl) {
   return { usd, brl: usd * (brl.USD || 0), projetos: projetos.map(p => p.name) };
 }
 
+// Despesas fixas de todos os projetos (despesas.json, ao lado deste arquivo,
+// 11/12/2026): o que não tem API de custo. Valor do ano vira mensal (/12).
+function despesas(brl) {
+  const j = JSON.parse(fs.readFileSync(path.join(__dirname, 'despesas.json'), 'utf8'));
+  return (j.itens || []).map(x => {
+    const taxa = x.moeda === 'BRL' ? 1 : (brl[x.moeda] || 0);
+    const mensal = (Number(x.valor) || 0) / (x.periodo === 'ano' ? 12 : 1);
+    return { nome: x.nome, projeto: x.projeto, valor: x.valor, moeda: x.moeda, periodo: x.periodo, brl: mensal * taxa };
+  });
+}
+
 // ------------------------------------------------------------------ volta
 async function tenta(nome, f) {
   try { return await f(); }
@@ -485,7 +496,8 @@ async function busca() {
         cloud: cloudMes.length ? cloudMes.reduce((t, x) => t + x.custo, 0) : null,
         cloudProjetos: cloudMes.map(x => ({ proj: x.proj, custo: x.custo })),
         brutoCloud,
-        supabase: s || (anterior && anterior.custos.supabase) || null
+        supabase: s || (anterior && anterior.custos.supabase) || null,
+        fixas: (await tenta('despesas', async () => despesas(brl))) || (anterior && anterior.custos.fixas) || []
       }
     };
     estado.erro = estado.avisos.length ? estado.avisos.join(' · ') : null;
@@ -513,4 +525,4 @@ function atual() {
 }
 
 module.exports = { iniciar, atual, _mesesFiscais: mesesFiscais, _mesFiscalDe: mesFiscalDe, _abreZip: abreZip, _csv: csv,
-  _play: play, _apple: apple, _cambio: cambio, _supabase: supabase, _banco: banco };
+  _play: play, _apple: apple, _cambio: cambio, _supabase: supabase, _banco: banco, _despesas: despesas };
