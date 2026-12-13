@@ -1834,7 +1834,7 @@
   // ------------------------------------------------------------ pendências
   // Erros abertos no Sentry (todos os projetos) e a fila de triagem do
   // LigaFoot (reportes e sugestões sem resposta). Só número, sem clique. O
-  // main lê a cada 5 min (pendencias.js); o mesmo desenho vai para o card do
+  // main lê a cada 1 min (pendencias.js); o mesmo desenho vai para o card do
   // Mirante e para a 4ª célula da faixa dos Servidores.
   let pendEstado = null;
 
@@ -1879,7 +1879,7 @@
   window.api.pendenciasGet().then(pintaPendencias).catch(() => {});
 
   // ------------------------------------------------------------ a receber
-  // O que ainda cai das lojas, lido direto delas (areceber.js, a cada 30 min):
+  // O que ainda cai das lojas, lido direto delas (areceber.js: lojas a cada 30 min, banco a cada 2):
   // Play pelo relatório de ganhos (fechado) ou de vendas (estimado), Apple
   // pelo relatório diário somado por mês fiscal. Embaixo, a conferência com o
   // banco do LigaFoot e o custo do mês (Google Cloud e Supabase).

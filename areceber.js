@@ -49,12 +49,17 @@ const CLI_ID = '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercon
 const CLI_SEGREDO = 'j9iVZfS8kkCEFUPaAeJV0sAi';    // cliente público do firebase-tools
 const FILA = 'projects/ligafoot-app/subscriptions/custos-ricepanel-painel';
 
+// Lojas, Cloud e Supabase a cada 30 min: os relatórios delas saem uma vez por
+// dia. O banco do LigaFoot (venda do dia pelo webhook, que completa a Apple) a
+// cada 2 min (13/12/2026): é uma consulta só, e é o que mexe durante o dia.
 const INTERVALO_MS = 30 * 60 * 1000;
+const INTERVALO_BANCO_MS = 2 * 60 * 1000;
 const PRAZO_MS = 30000;
 const DIA = 86400000;
 
 let deps = null;                          // { log, empurra }
 let timer = null;
+let timerBanco = null;
 let buscando = false;
 let estado = { dados: null, erro: null, avisos: [], atualizadoEm: null };
 
@@ -471,7 +476,11 @@ async function tenta(nome, f) {
   catch (e) { estado.avisos.push(nome + ': ' + String(e && e.message || e)); return null; }
 }
 
-async function busca() {
+// Última leitura das lojas, para a volta curta (só banco) remontar o card sem
+// baixar nada delas. Vale só no mesmo dia: virou o dia, a volta é inteira.
+let lojas = null;
+
+async function busca(soBanco) {
   if (buscando) return;
   buscando = true;
   const anterior = estado.dados;
@@ -479,19 +488,29 @@ async function busca() {
   try {
     const hoje = hojeSP();
     const brl = await cambio();
-    const [p, a, b, c, s] = await Promise.all([
-      tenta('Play', () => play(hoje, brl)),
-      tenta('Apple', () => apple(hoje, brl)),
-      tenta('banco', banco),
-      tenta('Google Cloud', cloud),
-      tenta('Supabase', () => supabase(brl))
-    ]);
-    // Dias que a Apple ainda não publicou entram pelo banco, senão o total fica
-    // atrás das vendas do dia (11/12/2026: R$ 4 mil abaixo do webhook).
-    if (a && b) for (const x of a) {
-      const extra = (x.semRel || []).reduce((t, d) => t + (Number(b.appleDias[d]) || 0), 0);
-      if (extra) { x.liq += extra; x.doBanco = extra; }
+    const rapida = soBanco === true && lojas && lojas.hoje === hoje;
+    let p, a, b, c, s;
+    if (rapida) {
+      ({ p, a, c, s } = lojas);
+      b = await tenta('banco', banco);
+      estado.avisos.push(...lojas.avisos);
+    } else {
+      [p, a, b, c, s] = await Promise.all([
+        tenta('Play', () => play(hoje, brl)),
+        tenta('Apple', () => apple(hoje, brl)),
+        tenta('banco', banco),
+        tenta('Google Cloud', cloud),
+        tenta('Supabase', () => supabase(brl))
+      ]);
+      lojas = { hoje, p, a, c, s, avisos: estado.avisos.filter(x => !x.startsWith('banco:')) };
     }
+    // Dias que a Apple ainda não publicou entram pelo banco, senão o total fica
+    // atrás das vendas do dia (11/12/2026: R$ 4 mil abaixo do webhook). Cópia,
+    // não soma em cima: as linhas da Apple são reaproveitadas na volta curta.
+    if (a && b) a = a.map(x => {
+      const extra = (x.semRel || []).reduce((t, d) => t + (Number(b.appleDias[d]) || 0), 0);
+      return extra ? Object.assign({}, x, { liq: x.liq + extra, doBanco: extra }) : x;
+    });
     // Loja que falhou fica com as linhas da última leitura boa.
     const velhas = (loja) => anterior ? anterior.receber.filter(x => x.loja === loja) : [];
     const receber = [...(p || velhas('play')), ...(a || velhas('apple'))]
@@ -518,7 +537,7 @@ async function busca() {
     };
     estado.erro = estado.avisos.length ? estado.avisos.join(' · ') : null;
     estado.atualizadoEm = new Date().toISOString();
-    log('lojas R$ ' + total.toFixed(2) + ' em ' + receber.length + ' pagamentos' +
+    if (!rapida) log('lojas R$ ' + total.toFixed(2) + ' em ' + receber.length + ' pagamentos' +
       (b != null ? ' · banco R$ ' + b.total.toFixed(2) : '') + (estado.erro ? ' · ' + estado.erro : ''));
   } catch (e) {
     estado.erro = String(e && e.message || e);
@@ -533,12 +552,14 @@ function iniciar(d) {
   deps = d;
   busca();
   if (timer) clearInterval(timer);
+  if (timerBanco) clearInterval(timerBanco);
   timer = setInterval(busca, INTERVALO_MS);
+  timerBanco = setInterval(() => busca(true), INTERVALO_BANCO_MS);
 }
 
 function atual() {
   return Object.assign({}, estado);
 }
 
-module.exports = { iniciar, atual, _mesesFiscais: mesesFiscais, _mesFiscalDe: mesFiscalDe, _abreZip: abreZip, _csv: csv,
+module.exports = { iniciar, atual, _busca: busca, _mesesFiscais: mesesFiscais, _mesFiscalDe: mesFiscalDe, _abreZip: abreZip, _csv: csv,
   _play: play, _apple: apple, _cambio: cambio, _supabase: supabase, _banco: banco, _despesas: despesas };

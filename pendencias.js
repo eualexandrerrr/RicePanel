@@ -23,7 +23,11 @@ const ORG = 'eualexandrerrr';
 const SENTRY_ENV = path.join('D:', 'Claude', '.secrets', 'sentry.env');
 const SUPA_JSON = path.join('D:', 'Claude', '.secrets', 'supabase-ligafoot.json');
 
-const INTERVALO_MS = 5 * 60 * 1000;
+// 1 min (13/12/2026; antes 5 min, lento para o olho). São duas chamadas leves
+// por volta: uma lista do Sentry e um count numa tabela pequena. Falhou, a
+// próxima espera dobra até 10 min, para não insistir em servidor que recusou.
+const INTERVALO_MS = 60 * 1000;
+const ESPERA_MAX_MS = 10 * 60 * 1000;
 const PRAZO_MS = 15000;
 
 let deps = null;                          // { log, empurra }
@@ -121,11 +125,19 @@ async function busca() {
   }
 }
 
+let espera = INTERVALO_MS;
+
+async function volta() {
+  await busca();
+  const falhou = estado.erroSentry || estado.erroLigafoot;
+  espera = falhou ? Math.min(espera * 2, ESPERA_MAX_MS) : INTERVALO_MS;
+  timer = setTimeout(volta, espera);
+}
+
 function iniciar(d) {
   deps = d;
-  busca();
-  if (timer) clearInterval(timer);
-  timer = setInterval(busca, INTERVALO_MS);
+  if (timer) clearTimeout(timer);
+  volta();
 }
 
 function atual() {
