@@ -191,7 +191,7 @@ async function play(hoje, brl) {
     lista.push(...((await r.json()).items || []));
   }
   const mesDe = (n) => (n.match(/_(\d{6})/) || [])[1];
-  const pagaEm = (m) => iso(new Date(Date.UTC(+m.slice(0, 4), +m.slice(4, 6), 15)));   // dia 15 do mês seguinte
+  const pagaEm = (m) => iso(new Date(Date.UTC(+m.slice(0, 4), +m.slice(4, 6), 16)));   // dia 16 do mês seguinte
   const ganhos = {};                       // mês → arquivos de earnings
   const vendas = {};                       // mês → relatório de vendas
   for (const o of lista) {
