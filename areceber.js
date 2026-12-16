@@ -90,6 +90,17 @@ function hojeSP() {
   return new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 }
 
+// Hora de Brasília em HH:MM.
+function horaSP() {
+  return new Date(Date.now() - 3 * 3600000).toISOString().slice(11, 16);
+}
+
+// Pagamento da Play já saiu: a Play é pontual e paga na manhã do dia 16, então o
+// valor some do "a receber" às 8h30 desse dia, não no dia seguinte (16/12/2026).
+function jaPagou(paga, hoje) {
+  return paga < hoje || (paga === hoje && horaSP() >= '08:30');
+}
+
 // ------------------------------------------------------------------ câmbio
 // Quantos reais vale 1 unidade de cada moeda. open.er-api é grátis e sem
 // chave; cache de 12 h em disco.
@@ -207,7 +218,7 @@ async function play(hoje, brl) {
   const fechados = Object.keys(ganhos).sort();
   const ultimo = fechados[fechados.length - 1];
   for (const m of fechados) {
-    if (pagaEm(m) < hoje && m !== ultimo) continue;
+    if (jaPagou(pagaEm(m), hoje) && m !== ultimo) continue;
     const porApp = {};
     for (const o of ganhos[m]) {
       for (const x of csv(await arquivoPlay(tk, o))) {
@@ -216,14 +227,14 @@ async function play(hoje, brl) {
         if (x['Transaction Type'] === 'Charge') taxaGoogle[x['Buyer Currency']] = num(x['Currency Conversion Rate']);
       }
     }
-    if (pagaEm(m) < hoje) continue;
+    if (jaPagou(pagaEm(m), hoje)) continue;
     // Imposto e ajuste sem app vão para o LigaFoot, que é quem gera quase tudo.
     if (porApp.Conta) { porApp.LigaFoot = (porApp.LigaFoot || 0) + porApp.Conta; delete porApp.Conta; }
     for (const [app, liq] of Object.entries(porApp)) linhas.push({ loja: 'play', app, mes: m, paga: pagaEm(m), liq, fonte: 'fechado' });
   }
   // Meses abertos: o relatório de vendas, ainda sem earnings.
   for (const [m, o] of Object.entries(vendas)) {
-    if (ganhos[m] || pagaEm(m) < hoje) continue;
+    if (ganhos[m] || jaPagou(pagaEm(m), hoje)) continue;
     const porApp = {};
     let semCambio = 0;
     for (const x of csv(await arquivoPlay(tk, o))) {
@@ -326,7 +337,7 @@ async function finApple(jwt, e, m) {
   return fin;
 }
 
-async function apple(hoje, brl) {
+async function apple(hoje, brl, pagoAte) {
   const e = appleEnv();
   const jwt = jwtApple(e);
   const emReais = (moedas) => Object.entries(moedas).reduce((s, [c, v]) => {
@@ -341,7 +352,10 @@ async function apple(hoje, brl) {
   for (const m of meses) {
     const paga = somaDias(m.fim, APPLE_DIAS_ATE_PAGAR);
     const fin = m.fim < hoje ? await finApple(jwt, e, m) : null;
-    if (fin && paga < hoje) continue;                  // fechado e já pago
+    // A Apple só sai da lista quando o mês fiscal é marcado como pago em
+    // app_config.store_payouts (igual ao aviso de venda): a data vencida sozinha
+    // não quer dizer que o dinheiro caiu. Ela está atrasada desde outubro (16/12/2026).
+    if (fin && m.mes <= String(pagoAte || '2026-09').replace('-', '')) continue;
     const porApp = {};
     // Dias do LigaFoot que a Apple ainda não publicou (hoje sempre; ontem até sair o
     // relatório): o busca() completa com o banco (11/12/2026).
@@ -382,6 +396,40 @@ async function banco() {
     total: ((obj && obj.receber) || []).reduce((s, x) => s + (Number(x.liq) || 0), 0),
     appleDias: (obj && obj.apple_dias) || {}
   };
+}
+
+// Até que mês fiscal a Apple já pagou, marcado à mão em app_config.store_payouts
+// quando o dinheiro cai. Falha devolve o padrão, e o mês fica no "a receber".
+async function applePagoAte() {
+  const j = JSON.parse(fs.readFileSync(SUPA_JSON, 'utf8'));
+  const r = await pega('https://api.supabase.com/v1/projects/' + j.ref + '/database/query', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + j.accessToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: "select value->>'apple_pago_ate' as ate from public.app_config where key = 'store_payouts'" })
+  });
+  if (!r.ok) throw new Error('Supabase HTTP ' + r.status);
+  const l = (await r.json())[0];
+  return (l && l.ate) || '2026-09';
+}
+
+// Mês atrasado não fica em linha própria: entra somado no próximo pagamento da
+// mesma loja e do mesmo app, que mostra os meses que carrega (16/12/2026, pedido
+// dele). Só fica sozinho quando não há nenhum pagamento em dia naquela loja.
+function juntaAtrasados(linhas, hoje) {
+  const grupos = {}, fora = [];
+  for (const x of linhas) (grupos[x.loja + '|' + x.app] = grupos[x.loja + '|' + x.app] || []).push(x);
+  for (const g of Object.values(grupos)) {
+    const ordem = g.slice().sort((a, b) => a.paga.localeCompare(b.paga));
+    const velhas = ordem.filter(x => x.paga < hoje), novas = ordem.filter(x => x.paga >= hoje);
+    if (!velhas.length) { fora.push(...ordem); continue; }
+    const liq = velhas.reduce((s, x) => s + x.liq, 0), meses = velhas.map(x => x.mes);
+    if (!novas.length) fora.push(Object.assign({}, velhas[0], { liq, atrasados: meses.slice(1) }));
+    else {
+      fora.push(Object.assign({}, novas[0], { liq: novas[0].liq + liq, atrasados: meses }));
+      fora.push(...novas.slice(1));
+    }
+  }
+  return fora.sort((x, y) => x.paga.localeCompare(y.paga) || x.loja.localeCompare(y.loja) || x.app.localeCompare(y.app));
 }
 
 // ------------------------------------------------------------------ custos
@@ -489,6 +537,7 @@ async function busca(soBanco) {
     const hoje = hojeSP();
     const brl = await cambio();
     const rapida = soBanco === true && lojas && lojas.hoje === hoje;
+    const pagoAte = (await tenta('marcador da Apple', applePagoAte)) || '2026-09';
     let p, a, b, c, s;
     if (rapida) {
       ({ p, a, c, s } = lojas);
@@ -497,7 +546,7 @@ async function busca(soBanco) {
     } else {
       [p, a, b, c, s] = await Promise.all([
         tenta('Play', () => play(hoje, brl)),
-        tenta('Apple', () => apple(hoje, brl)),
+        tenta('Apple', () => apple(hoje, brl, pagoAte)),
         tenta('banco', banco),
         tenta('Google Cloud', cloud),
         tenta('Supabase', () => supabase(brl))
@@ -513,8 +562,7 @@ async function busca(soBanco) {
     });
     // Loja que falhou fica com as linhas da última leitura boa.
     const velhas = (loja) => anterior ? anterior.receber.filter(x => x.loja === loja) : [];
-    const receber = [...(p || velhas('play')), ...(a || velhas('apple'))]
-      .sort((x, y) => x.paga.localeCompare(y.paga) || x.loja.localeCompare(y.loja) || x.app.localeCompare(y.app));
+    const receber = juntaAtrasados([...(p || velhas('play')), ...(a || velhas('apple'))], hoje);
     const total = receber.reduce((t, x) => t + x.liq, 0);
     const ligafoot = receber.filter(x => x.app === 'LigaFoot').reduce((t, x) => t + x.liq, 0);
 

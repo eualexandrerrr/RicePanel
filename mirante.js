@@ -1930,7 +1930,9 @@
       '<span class="rec-loja">' + nomeLoja(x.loja) + ' · ' + nomeMes(x.mes) + '</span>' +
       '<span class="rec-nota' + (x.fonte === 'fechado' ? ' ok' : '') + '">' +
         (x.app !== 'LigaFoot' ? x.app + ' · ' : '') +
-        (d.hoje && x.paga < d.hoje ? 'aguardando ' + nomeLoja(x.loja) : NOTA[x.fonte]) + '</span>' +
+        (x.atrasados && x.atrasados.length
+          ? 'com ' + x.atrasados.map(nomeMes).join(' e ') + ' atrasado junto'
+          : d.hoje && x.paga < d.hoje ? 'aguardando ' + nomeLoja(x.loja) : NOTA[x.fonte]) + '</span>' +
       '<span class="rec-v">' + reais(x.liq) + '</span>').join('') +
       '<span class="rec-soma">Total</span><span class="rec-v rec-soma">' + reais(d.total) + '</span>';
 
