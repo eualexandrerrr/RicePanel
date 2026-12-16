@@ -7,22 +7,31 @@
 $ErrorActionPreference = 'Stop'
 
 $widgetDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$electron = Join-Path $widgetDir 'node_modules\electron\dist\electron.exe'
+
+# No Windows o Electron mora fora do repositorio, em %LOCALAPPDATA%\RicePanel: o
+# node_modules daqui tem o binario do Linux (ver iniciar.ps1). Apontar para o
+# node_modules fazia este script falhar sempre no Windows (16/12/2026).
+$lock = Get-Content (Join-Path $widgetDir 'package-lock.json') -Raw
+$versao = [regex]::Match($lock, '"node_modules/electron":\s*\{\s*"version":\s*"([^"]+)"').Groups[1].Value
+$electron = Join-Path $env:LOCALAPPDATA "RicePanel\electron-v$versao\electron.exe"
+if (-not (Test-Path $electron)) { $electron = Join-Path $widgetDir 'node_modules\electron\dist\electron.exe' }
 if (-not (Test-Path $electron)) {
-    Write-Host "Electron nao encontrado - rode 'npm install' em $widgetDir"
+    Write-Host "Electron nao encontrado - rode .\iniciar.ps1 em $widgetDir para baixar"
     exit 1
 }
+$electronDir = Split-Path -Parent $electron
 
 # Encerra instancia anterior: a trava de instancia unica (requestSingleInstanceLock)
 # faria a nova sair na hora, deixando a versao antiga do codigo na tela.
 Get-Process electron -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -like "$widgetDir*" } |
+    Where-Object { $_.Path -like "$widgetDir*" -or $_.Path -like "$electronDir*" } |
     Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 800
 
 # Reabrir e uma decisao explicita: limpa a sentinela de fechamento manual para o
 # watchdog voltar a vigiar o widget.
 Remove-Item (Join-Path $widgetDir 'widget-stop.flag') -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $widgetDir 'mirante-stop.flag') -Force -ErrorAction SilentlyContinue
 
 # Caminho preferido: a tarefa do watchdog. Ela roda DENTRO da sessao interativa
 # do usuario, entao a janela nasce visivel no monitor vertical. O Win32_Process
