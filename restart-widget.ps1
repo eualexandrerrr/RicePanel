@@ -43,7 +43,7 @@ if ($tarefa) {
     Start-ScheduledTask -TaskName 'WidgetClaude-Watchdog'
     Start-Sleep -Seconds 6
     $p = Get-Process electron -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -like "$widgetDir*" } |
+        Where-Object { $_.Path -like "$widgetDir*" -or $_.Path -like "$electronDir*" } |
         Sort-Object StartTime | Select-Object -First 1
     if ($p) {
         Write-Host "Widget reiniciado pela tarefa do watchdog (pid $($p.Id))"

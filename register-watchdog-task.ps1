@@ -25,12 +25,16 @@ $rep = (New-ScheduledTaskTrigger -Once -At (Get-Date) `
 $rep.Duration = ''
 $trigger.Repetition = $rep
 
+# O gatilho de logon so conta a partir do proximo logon; este comeca agora.
+$agora = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1)
+$agora.Repetition = $rep
+
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
   -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
 
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
+Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($trigger, $agora) `
   -Principal $principal -Settings $settings -Force | Out-Null
 
 Write-Host "Tarefa '$taskName' registrada: logon + a cada 1 minuto."

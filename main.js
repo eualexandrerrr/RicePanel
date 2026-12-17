@@ -438,8 +438,16 @@ function createWindow() {
 
   setInterval(() => log('heartbeat: vivo'), 120000).unref();
 
+  let mortesDaPagina = [];
   win.webContents.on('render-process-gone', (e, d) => {
     log(`render-process-gone: reason=${d.reason} exitCode=${d.exitCode}`);
+    // Página morta deixa a janela vazia com o processo vivo, e o watchdog não vê: recarrega aqui.
+    // Três mortes em 10 min: sai, e o watchdog sobe tudo do zero.
+    if (d.reason === 'clean-exit' || win.isDestroyed()) return;
+    const agora = Date.now();
+    mortesDaPagina = mortesDaPagina.filter(t => agora - t < 600000).concat(agora);
+    if (mortesDaPagina.length >= 3) { log('render-process-gone: 3 vezes em 10 min, saindo para o watchdog reabrir'); app.exit(1); return; }
+    setTimeout(() => { if (!win.isDestroyed()) { log('render-process-gone: recarregando a página'); win.webContents.reload(); } }, 2000);
   });
   screen.on('display-removed', (e, d) => { log(`display-removed #${d && d.id}`); scheduleReposition(); });
   screen.on('display-added', (e, d) => { log(`display-added #${d && d.id}`); scheduleReposition(); });
