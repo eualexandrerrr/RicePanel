@@ -1958,20 +1958,55 @@
     if (c.supabase) linhas.push('<span class="rec-loja">Supabase · mês</span>' +
       '<span class="rec-nota">Pro + ' + c.supabase.projetos.length + ' projeto(s) · US$ ' + Math.round(c.supabase.usd) + '</span>' +
       '<span class="rec-v rec-custo">' + reais(c.supabase.brl) + '</span>');
-    // Despesas fixas de todos os projetos (despesas.json do RicePanel, 11/12/2026),
-    // uma por linha, e no fim o total de custos do mês somando tudo.
-    const fixas = c.fixas || [];
-    const original = (x) => (x.moeda === 'BRL' ? 'R$ ' : 'US$ ') + String(x.valor).replace('.', ',') +
+    // Demais despesas (lidas ao vivo de cada serviço ou fixas, despesas.js), uma
+    // por linha, e no fim o total do mês. Google Cloud e Supabase já saíram acima.
+    const itens = c.itens || [];
+    const original = (x) => (x.moeda === 'BRL' ? 'R$ ' : 'US$ ') + String(Math.round(x.valor * 100) / 100).replace('.', ',') +
       (x.periodo === 'ano' ? '/ano' : '/mês');
-    for (const x of fixas) linhas.push('<span class="rec-loja">' + esc(x.nome) + '</span>' +
-      '<span class="rec-nota">' + esc(x.projeto) + ' · ' + original(x) + '</span>' +
-      '<span class="rec-v rec-custo">' + reais(x.brl) + '</span>');
-    const totalCustos = (c.cloud || 0) + (c.supabase ? c.supabase.brl : 0) + fixas.reduce((t, x) => t + x.brl, 0);
-    linhas.push('<span class="rec-soma">Despesas · mês</span><span class="rec-nota"></span>' +
-      '<span class="rec-v rec-soma rec-custo">' + reais(totalCustos) + '</span>');
+    for (const x of itens.filter(x => x.id !== 'googlecloud' && x.id !== 'supabase'))
+      linhas.push('<span class="rec-loja">' + esc(x.nome) + '</span>' +
+        '<span class="rec-nota">' + esc([x.projeto, original(x)].filter(Boolean).join(' · ')) + '</span>' +
+        '<span class="rec-v rec-custo">' + reais(x.brl) + '</span>');
+    const totalCustos = c.total != null ? c.total : itens.reduce((t, x) => t + x.brl, 0);
+    // Tocar no total abre a visão Despesas (lista completa).
+    linhas.push('<span class="rec-soma rec-abre" title="Ver todas as despesas">Despesas · mês</span><span class="rec-nota rec-abre"></span>' +
+      '<span class="rec-v rec-soma rec-custo rec-abre">' + reais(totalCustos) + '</span>');
     $('wRecCustos').innerHTML = linhas.join('');
     $('wRecGasto').textContent = '− ' + reais(totalCustos) + '/mês';
-    $('wRecGasto').title = 'Despesas do mês, todos os projetos';
+    $('wRecGasto').title = 'Despesas do mês, todos os projetos. Toque para ver a lista';
+    pintaDespesas(c, itens, totalCustos);
+  }
+
+  // Visão "Despesas": uma linha por serviço com plano, valor original e em reais,
+  // selo ao vivo/fixo, previsão de fim de mês e barra proporcional (18/12/2026).
+  function pintaDespesas(c, itens, total) {
+    const el = $('wRecDespesas');
+    if (!el) return;
+    const ordem = itens.slice().sort((a, b) => b.brl - a.brl);
+    const maior = Math.max(1, ...ordem.map(x => x.brl));
+    const hh = (iso) => { const t = iso ? new Date(iso) : null; return t ? doisDig(t.getHours()) + ':' + doisDig(t.getMinutes()) : ''; };
+    const moeda = (x) => (x.moeda === 'BRL' ? 'R$ ' : 'US$ ') + (Math.round(x.valor * 100) / 100).toFixed(2).replace('.', ',') +
+      (x.periodo === 'ano' ? '/ano' : '/mês');
+    const selo = (x) => x.fonte === 'vivo' ? '<span class="rec-selo vivo">ao vivo ' + hh(x.lidoEm) + '</span>'
+      : x.fonte === 'falhou' ? '<span class="rec-selo falhou" title="' + esc(x.erro || '') + '">falhou · fixo</span>'
+      : '<span class="rec-selo">fixo' + (x.lidoEm ? ' · uso ' + hh(x.lidoEm) : '') + '</span>';
+    const prevTotal = c.previsto != null ? c.previsto : total;
+    el.innerHTML =
+      '<span class="rec-d-topo">Despesas · ' + nomeMes(c.mes || '000000') + '</span>' +
+      '<span class="rec-d-fechar">tocar para fechar</span>' +
+      ordem.map(x =>
+        '<span class="rec-d-nome">' + esc(x.nome) + '<i>' + esc([x.projeto, x.plano].filter(Boolean).join(' · ')) + '</i></span>' +
+        '<span class="rec-d-orig">' + moeda(x) + '</span>' +
+        '<span class="rec-v rec-custo">' + reais(x.brl) + '</span>' +
+        selo(x) +
+        '<span class="rec-d-sub">' + esc(x.uso || '') +
+          (x.previsaoBrl != null ? (x.uso ? ' · ' : '') + 'previsão do mês ' + reais(x.previsaoBrl) : '') +
+          (x.fonte === 'falhou' && x.erro ? (x.uso ? ' · ' : '') + esc(x.erro) : '') + '</span>' +
+        '<span class="rec-barra"><i style="width:' + Math.max(2, Math.round(x.brl / maior * 100)) + '%"></i></span>').join('') +
+      '<span class="rec-soma">Total do mês</span><span class="rec-d-orig"></span>' +
+      '<span class="rec-v rec-soma rec-custo">' + reais(total) + '</span><span></span>' +
+      (Math.abs(prevTotal - total) >= 0.5
+        ? '<span class="rec-d-sub rec-d-prev">Previsão de fim de mês ' + reais(prevTotal) + '</span>' : '');
   }
 
   // Toque abre ou fecha a lista; o estado fica guardado entre aberturas.
@@ -1986,8 +2021,22 @@
     let ini = false;
     try { ini = localStorage.getItem('recAberto') === '1'; } catch (e) {}
     poe(ini);
-    const troca = () => poe(!card.classList.contains('aberto'));
+    const troca = () => { card.classList.remove('desp'); poe(!card.classList.contains('aberto')); };
     card.addEventListener('click', troca);
+    // Despesas: tocar no total do cabeçalho ou na linha "Despesas · mês" abre a
+    // lista completa; tocar nela, ou Esc, fecha. stopPropagation para não abrir
+    // nem fechar o card junto.
+    const poeDesp = (abre) => {
+      if (abre) poe(true);
+      card.classList.toggle('desp', abre);
+    };
+    $('wRecGasto').addEventListener('click', (e) => { e.stopPropagation(); poeDesp(!card.classList.contains('desp')); });
+    $('wRecCustos').addEventListener('click', (e) => {
+      if (!e.target.closest('.rec-abre')) return;
+      e.stopPropagation(); poeDesp(true);
+    });
+    $('wRecDespesas').addEventListener('click', (e) => { e.stopPropagation(); poeDesp(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && card.classList.contains('desp')) poeDesp(false); });
     card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); troca(); } });
   })();
 

@@ -1,11 +1,13 @@
 {
-  "_leia": "Despesas fixas de todos os projetos, mostradas no card A receber (Mirante). Google Cloud e Supabase entram sozinhos pela API; aqui fica o resto. moeda: USD ou BRL; periodo: mes ou ano (o ano é dividido por 12). Assinatura nova ou cancelada: editar esta lista.",
+  "_leia": "Despesas dos serviços, mostradas no card A receber (Mirante) e na lista de Despesas. Desde 18/12/2026 quase tudo é lido ao vivo da API de cada serviço (despesas.js); este arquivo é o valor de reserva quando a API falha (a linha fica 'falhou') e o valor dos serviços sem API (a linha fica 'fixo'). Google Cloud e Supabase entram sozinhos (areceber.js). 'id' liga a linha ao leitor ao vivo: cloudflare, posthog, sentry, expo, resend. Resend: a API só dá o uso, o valor continua daqui. moeda: USD ou BRL; periodo: mes ou ano (o ano é dividido por 12). Assinatura nova ou cancelada: editar esta lista.",
   "itens": [
-    { "nome": "Cloudflare Workers Paid", "projeto": "Todos (sites e Workers)", "valor": 5, "moeda": "USD", "periodo": "mes", "desde": "2026-12-11" },
-    { "nome": "Resend Pro", "projeto": "LigaFoot (e-mails)", "valor": 20, "moeda": "USD", "periodo": "mes", "desde": "2026-12-01" },
-    { "nome": "ElevenLabs Creator", "projeto": "RDR2Dublagem", "valor": 22, "moeda": "USD", "periodo": "mes", "desde": "2026-08-16" },
-    { "nome": "Expo EAS", "projeto": "Apps (builds)", "valor": 19, "moeda": "USD", "periodo": "mes" },
-    { "nome": "Apple Developer", "projeto": "Apps (iPhone)", "valor": 99, "moeda": "USD", "periodo": "ano" },
-    { "nome": "Autentique", "projeto": "MeuEscolar", "valor": 99, "moeda": "BRL", "periodo": "mes" }
+    { "id": "cloudflare", "nome": "Cloudflare", "plano": "Workers Paid", "projeto": "Todos (sites e Workers)", "valor": 5, "moeda": "USD", "periodo": "mes" },
+    { "id": "resend", "nome": "Resend", "plano": "Pro", "projeto": "LigaFoot (e-mails)", "valor": 20, "moeda": "USD", "periodo": "mes" },
+    { "id": "expo", "nome": "Expo EAS", "plano": "Free (conta m91-tech)", "projeto": "Apps (builds)", "valor": 0, "moeda": "USD", "periodo": "mes" },
+    { "id": "posthog", "nome": "PostHog", "plano": "Free", "projeto": "Apps (analytics)", "valor": 0, "moeda": "USD", "periodo": "mes" },
+    { "id": "sentry", "nome": "Sentry", "plano": "Developer", "projeto": "Todos os apps", "valor": 0, "moeda": "USD", "periodo": "mes" },
+    { "id": "elevenlabs", "nome": "ElevenLabs", "plano": "Creator", "projeto": "RDR2Dublagem", "valor": 22, "moeda": "USD", "periodo": "mes" },
+    { "id": "apple", "nome": "Apple Developer", "plano": "Anual", "projeto": "Apps (iPhone)", "valor": 99, "moeda": "USD", "periodo": "ano" },
+    { "id": "autentique", "nome": "Autentique", "plano": "Mensal", "projeto": "MeuEscolar", "valor": 99, "moeda": "BRL", "periodo": "mes" }
   ]
 }

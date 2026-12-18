@@ -25,7 +25,8 @@
 // Custos: Google Cloud pelos orçamentos "RicePanel · <projeto>" (um por
 // projeto, sem alerta), que mandam o gasto do mês até agora para a fila
 // custos-ricepanel; Supabase pelo plano e pelas máquinas da API de gestão
-// (excedente de uso não aparece na API).
+// (excedente de uso não aparece na API). O resto das despesas é lido ao vivo da
+// API de cada serviço em despesas.js, a cada 10 min.
 //
 // Tudo só leitura. Relatório de dia que já saiu fica em disco e não é baixado
 // de novo.
@@ -34,6 +35,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
+const despesasMod = require('./despesas');
 
 const SECRETS = path.join('D:', 'Claude', '.secrets');
 const SUPA_JSON = path.join(SECRETS, 'supabase-ligafoot.json');
@@ -55,6 +57,7 @@ const FILA = 'projects/ligafoot-app/subscriptions/custos-ricepanel-painel';
 const INTERVALO_MS = 30 * 60 * 1000;
 const INTERVALO_BANCO_MS = 2 * 60 * 1000;
 const PRAZO_MS = 30000;
+const INTERVALO_DESPESAS_MS = 10 * 60 * 1000;
 const DIA = 86400000;
 
 let deps = null;                          // { log, empurra }
@@ -504,18 +507,24 @@ async function supabase(brl) {
     usd += preco ? (preco.interval === 'hourly' ? preco.amount * 730 : preco.amount) : 10;   // sem escolha = Micro
   }
   usd = Math.max(0, usd);
-  return { usd, brl: usd * (brl.USD || 0), projetos: projetos.map(p => p.name) };
+  return { usd, brl: usd * (brl.USD || 0), projetos: projetos.map(p => p.name), em: new Date().toISOString() };
 }
 
-// Despesas fixas de todos os projetos (despesas.json, ao lado deste arquivo,
-// 11/12/2026): o que não tem API de custo. Valor do ano vira mensal (/12).
-function despesas(brl) {
-  const j = JSON.parse(fs.readFileSync(path.join(__dirname, 'despesas.json'), 'utf8'));
-  return (j.itens || []).map(x => {
-    const taxa = x.moeda === 'BRL' ? 1 : (brl[x.moeda] || 0);
-    const mensal = (Number(x.valor) || 0) / (x.periodo === 'ano' ? 12 : 1);
-    return { nome: x.nome, projeto: x.projeto, valor: x.valor, moeda: x.moeda, periodo: x.periodo, brl: mensal * taxa };
-  });
+// Lista de despesas do arquivo (despesas.json, ao lado deste arquivo): valor de
+// reserva dos serviços lidos ao vivo e valor dos que não têm API. Valor do ano
+// vira mensal (/12) em despesasMod.montaItens.
+function fixosDoArquivo() {
+  return JSON.parse(fs.readFileSync(path.join(__dirname, 'despesas.json'), 'utf8')).itens || [];
+}
+
+// Leitura ao vivo das despesas, no máximo a cada 10 min (a volta curta do banco
+// roda de 2 em 2). Falha de um serviço fica dentro da leitura, não aqui.
+let leituraDespesas = null;
+async function despesasVivas() {
+  if (leituraDespesas && Date.now() - Date.parse(leituraDespesas.em) < INTERVALO_DESPESAS_MS) return leituraDespesas;
+  const l = await tenta('despesas', () => despesasMod.ler());
+  if (l) leituraDespesas = l;
+  return leituraDespesas;
 }
 
 // ------------------------------------------------------------------ volta
@@ -579,10 +588,20 @@ async function busca(soBanco) {
         cloud: cloudMes.length ? cloudMes.reduce((t, x) => t + x.custo, 0) : null,
         cloudProjetos: cloudMes.map(x => ({ proj: x.proj, custo: x.custo })),
         brutoCloud,
-        supabase: s || (anterior && anterior.custos.supabase) || null,
-        fixas: (await tenta('despesas', async () => despesas(brl))) || (anterior && anterior.custos.fixas) || []
+        supabase: s || (anterior && anterior.custos.supabase) || null
       }
     };
+    // Todas as despesas do mês numa lista só (card e visão Despesas) e o total.
+    const cu = estado.dados.custos;
+    const fixos = (await tenta('despesas.json', async () => fixosDoArquivo())) || [];
+    const emCloud = cloudMes.map(x => x.em).sort().pop();
+    cu.itens = [
+      despesasMod.itemCloud(cu, emCloud),
+      despesasMod.itemSupabase(cu.supabase, brl, !s),
+      ...despesasMod.montaItens(fixos, await despesasVivas(), brl)
+    ].filter(Boolean);
+    cu.total = cu.itens.reduce((t, x) => t + x.brl, 0);
+    cu.previsto = cu.itens.reduce((t, x) => t + (x.previsaoBrl != null ? x.previsaoBrl : x.brl), 0);
     estado.erro = estado.avisos.length ? estado.avisos.join(' · ') : null;
     estado.atualizadoEm = new Date().toISOString();
     if (!rapida) log('lojas R$ ' + total.toFixed(2) + ' em ' + receber.length + ' pagamentos' +
@@ -610,4 +629,4 @@ function atual() {
 }
 
 module.exports = { iniciar, atual, _busca: busca, _mesesFiscais: mesesFiscais, _mesFiscalDe: mesFiscalDe, _abreZip: abreZip, _csv: csv,
-  _play: play, _apple: apple, _cambio: cambio, _supabase: supabase, _banco: banco, _despesas: despesas };
+  _play: play, _apple: apple, _cambio: cambio, _supabase: supabase, _banco: banco, _despesas: despesasMod.montaItens };
